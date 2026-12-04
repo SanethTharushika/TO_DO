@@ -1,6 +1,7 @@
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { formatTime } from "../utils/dateUtils";
+import { isRecurring, repeatLabel } from "../utils/taskUtils";
 
 export default function TaskItem({
   task,
@@ -33,7 +34,7 @@ export default function TaskItem({
           {task.title}
         </Text>
         <Text style={[styles.meta, { color: colors.muted }]}>
-          {task.repeat === "daily" ? "🔁 Daily  " : ""}
+          {isRecurring(task) ? `🔁 ${repeatLabel(task)}  ` : ""}
           {task.time ? `⏰ ${formatTime(task.time)}  ` : ""}
           {locked ? "Available on this day" : ""}
         </Text>
