@@ -5,10 +5,11 @@ import {
 import { Calendar } from "react-native-calendars";
 import { useTheme } from "../context/ThemeContext";
 import {
-  todayString, tomorrowString, nowTimeString, formatTime, prettyDate,
+  todayString, tomorrowString, nowTimeString, formatTime, prettyDate, weekdayOf,
 } from "../utils/dateUtils";
 import {
-  isDoneOn, statusOn, getDayStats, getMissedTasks, getDayTasks,
+  isDoneOn, isRecurring, statusOn, getDayStats, getMissedTasks, getDayTasks,
+  nextWeeklyDate, formatDays,
 } from "../utils/taskUtils";
 import { buildMarkedDates } from "../utils/calendarUtils";
 
@@ -16,12 +17,13 @@ import CalendarDay from "../components/CalendarDay";
 import ReminderAlerts from "../components/ReminderAlerts";
 import MissedBox from "../components/MissedBox";
 import ProgressCard from "../components/ProgressCard";
-import TaskForm from "../components/TaskForm";
 import TaskItem from "../components/TaskItem";
 import PastTaskItem from "../components/PastTaskItem";
 import ReschedulePanel from "../components/ReschedulePanel";
 import ThemeToggle from "../components/ThemeToggle";
 import Clock from "../components/Clock";
+import TaskModal from "../components/TaskModal";
+import AddTaskButton from "../components/AddTaskButton";
 
 import useTasks from "../hooks/useTasks";
 import useReminders from "../hooks/useReminders";
@@ -44,12 +46,14 @@ export default function HomeScreen() {
   const [jumpCount, setJumpCount] = useState(0);
   const [notice, setNotice] = useState("");
 
-  // Add / edit form state
+  // Add / edit popup state
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [text, setText] = useState("");
+  const [formDate, setFormDate] = useState(todayString());
   const [time, setTime] = useState("");
-  const [repeatDaily, setRepeatDaily] = useState(false);
+  const [repeatType, setRepeatType] = useState("none"); // "none" | "daily" | "weekly"
+  const [repeatDays, setRepeatDays] = useState([]); // 0 = Sunday ... 6 = Saturday
   const [error, setError] = useState("");
 
   // Reschedule panel state
@@ -65,14 +69,27 @@ export default function HomeScreen() {
     return () => clearTimeout(id);
   }, [notice]);
 
-  // ----- Form actions -----
+  // ----- Popup actions -----
   const closeForm = () => {
     setFormOpen(false);
     setEditingId(null);
     setText("");
     setTime("");
-    setRepeatDaily(false);
+    setRepeatType("none");
+    setRepeatDays([]);
     setError("");
+  };
+
+  const openAdd = () => {
+    cancelReschedule();
+    setEditingId(null);
+    setText("");
+    setTime("");
+    setRepeatType("none");
+    setRepeatDays([]);
+    setFormDate(selectedDate < todayString() ? todayString() : selectedDate);
+    setError("");
+    setFormOpen(true);
   };
 
   const startEdit = (task) => {
@@ -80,18 +97,60 @@ export default function HomeScreen() {
     setEditingId(task.id);
     setText(task.title);
     setTime(task.time || "");
-    setRepeatDaily(task.repeat === "daily");
+    setRepeatType(isRecurring(task) ? task.repeat : "none");
+    setRepeatDays(task.repeat === "weekly" ? task.days || [] : []);
+    setFormDate(isRecurring(task) ? selectedDate : task.date);
     setError("");
     setFormOpen(true);
   };
 
+  // Choosing "Custom days" pre-selects the weekday of the chosen date
+  const changeRepeatType = (type) => {
+    setRepeatType(type);
+    if (type === "weekly" && repeatDays.length === 0) {
+      setRepeatDays([weekdayOf(formDate)]);
+    }
+    setError("");
+  };
+
+  const toggleDay = (d) => {
+    setRepeatDays((prev) =>
+      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
+    );
+    setError("");
+  };
+
+  // The task being edited, and whether its start date can be changed
+  const editingTask = editingId ? tasks.find((t) => t.id === editingId) : null;
+  const dateLocked =
+    !!editingTask && isRecurring(editingTask) && repeatType !== "none";
+  const lockedText = editingTask ? prettyDate(editingTask.date) : "";
+
   // Handles both adding a new task and saving an edit
   const submitTask = () => {
-    if (!text.trim()) return;
-
-    if (!editingId && selectedDate < todayString()) {
-      setSelectedDate(todayString());
+    const title = text.trim();
+    if (!title) {
+      setError("Please enter a task name.");
       return;
+    }
+
+    if (repeatType === "weekly" && repeatDays.length === 0) {
+      setError("Pick at least one day of the week.");
+      return;
+    }
+
+    if (!dateLocked) {
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(formDate) ||
+        isNaN(new Date(formDate + "T00:00:00").getTime())
+      ) {
+        setError("Pick a valid date.");
+        return;
+      }
+      if (formDate < todayString()) {
+        setError("Choose today or a future date.");
+        return;
+      }
     }
 
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
@@ -99,44 +158,51 @@ export default function HomeScreen() {
       return;
     }
 
-    const repeat = repeatDaily ? "daily" : "none";
-
-    if (editingId) {
-      const original = tasks.find((t) => t.id === editingId);
-
-      // Only block a past time if the time was actually changed
-      if (
-        !repeatDaily &&
-        time &&
-        original &&
-        time !== original.time &&
-        selectedDate === todayString() &&
-        time < nowTimeString()
-      ) {
-        setError("That time has already passed today.");
-        return;
-      }
-
-      updateTask(editingId, { title: text.trim(), time, repeat }, selectedDate);
-      closeForm();
-      return;
-    }
-
+    // Past-time check: only for one-time tasks, and only when the time
+    // or date was actually changed
+    const original = editingTask;
+    const changed =
+      !original || time !== original.time || formDate !== original.date;
     if (
-      !repeatDaily &&
+      repeatType === "none" &&
       time &&
-      selectedDate === todayString() &&
-      time < nowTimeString()
+      formDate === todayString() &&
+      time < nowTimeString() &&
+      changed
     ) {
       setError("That time has already passed today.");
       return;
     }
 
-    addTask({ title: text.trim(), date: selectedDate, time, repeat });
-    setText("");
-    setTime("");
-    setRepeatDaily(false);
-    setError("");
+    const days = repeatType === "weekly" ? repeatDays : [];
+
+    if (editingId) {
+      updateTask(editingId, {
+        title,
+        time,
+        repeat: repeatType,
+        days,
+        date: formDate,
+      });
+      setNotice("✏️ Task updated");
+    } else {
+      addTask({ title, date: formDate, time, repeat: repeatType, days });
+      if (repeatType === "weekly") {
+        setNotice(`✅ Task added · repeats every ${formatDays(days)}`);
+      } else if (repeatType === "daily") {
+        setNotice("✅ Daily task added");
+      } else {
+        setNotice(`✅ Task added for ${prettyDate(formDate)}`);
+      }
+    }
+
+    // Show the day the task appears on (the first matching day for custom days)
+    if (!dateLocked) {
+      const showDate =
+        repeatType === "weekly" ? nextWeeklyDate(formDate, repeatDays) : formDate;
+      if (showDate !== selectedDate) setSelectedDate(showDate);
+    }
+    closeForm();
   };
 
   const handleDelete = (id) => {
@@ -268,10 +334,8 @@ export default function HomeScreen() {
         current={selectedDate}
         dayComponent={CalendarDay}
         onDayPress={(day) => {
-          if (editingId) closeForm();
           cancelReschedule();
           setSelectedDate(day.dateString);
-          setFormOpen(day.dateString >= todayString());
           setError("");
         }}
         markedDates={markedDates}
@@ -299,11 +363,9 @@ export default function HomeScreen() {
 
       <TouchableOpacity
         onPress={() => {
-          if (editingId) closeForm();
           cancelReschedule();
           setSelectedDate(todayString());
           setJumpCount((n) => n + 1);
-          setFormOpen(true);
           setError("");
         }}
       >
@@ -337,29 +399,9 @@ export default function HomeScreen() {
         <ProgressCard stats={stats} isToday={selectedDate === today} />
       )}
 
-      {pastView ? (
+      {pastView && (
         <Text style={[styles.hint, { color: colors.muted }]}>
           📜 Past day, view only. You can reschedule missed tasks.
-        </Text>
-      ) : formOpen ? (
-        <TaskForm
-          isEditing={!!editingId}
-          text={text}
-          time={time}
-          repeatDaily={repeatDaily}
-          error={error}
-          onTextChange={setText}
-          onTimeChange={(v) => {
-            setTime(v);
-            setError("");
-          }}
-          onToggleRepeat={() => setRepeatDaily(!repeatDaily)}
-          onSubmit={submitTask}
-          onClose={closeForm}
-        />
-      ) : (
-        <Text style={[styles.hint, { color: colors.muted }]}>
-          👆 Tap a date to add a task
         </Text>
       )}
     </View>
@@ -375,6 +417,7 @@ export default function HomeScreen() {
           extraData={{ reschedule, rDate, rTime, rError, selectedDate, isDark }}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={header}
+          contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <Text style={[styles.empty, { color: colors.muted }]}>
               {pastView ? "No tasks on this day." : "No tasks for this day."}
@@ -408,7 +451,39 @@ export default function HomeScreen() {
             );
           }}
         />
+
+        {/* Floating button: today and future days only */}
+        {!pastView && <AddTaskButton onPress={openAdd} />}
       </View>
+
+      <TaskModal
+        visible={formOpen}
+        isEditing={!!editingId}
+        text={text}
+        date={formDate}
+        time={time}
+        repeatType={repeatType}
+        days={repeatDays}
+        dateLocked={dateLocked}
+        lockedText={lockedText}
+        error={error}
+        onTextChange={(v) => {
+          setText(v);
+          setError("");
+        }}
+        onDateChange={(v) => {
+          setFormDate(v);
+          setError("");
+        }}
+        onTimeChange={(v) => {
+          setTime(v);
+          setError("");
+        }}
+        onRepeatTypeChange={changeRepeatType}
+        onToggleDay={toggleDay}
+        onSubmit={submitTask}
+        onClose={closeForm}
+      />
     </SafeAreaView>
   );
 }
@@ -416,6 +491,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: { flex: 1, width: "100%", maxWidth: 600, alignSelf: "center", paddingHorizontal: 20, paddingTop: 40 },
+  listContent: { paddingBottom: 100 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
   heading: { fontSize: 28, fontWeight: "bold" },
   calendar: { borderWidth: 1, borderRadius: 12 },

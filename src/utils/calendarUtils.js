@@ -1,6 +1,6 @@
 import { COLOR } from "../constants/colors";
 import { dateToString, todayString } from "./dateUtils";
-import { getDayStats } from "./taskUtils";
+import { getDayStats, appearsOn, isRecurring } from "./taskUtils";
 
 // Calendar marks: progress bar on today/past days, purple dot on future days
 export const buildMarkedDates = (tasks, selectedDate) => {
@@ -13,16 +13,16 @@ export const buildMarkedDates = (tasks, selectedDate) => {
   windowStart.setHours(0, 0, 0, 0);
 
   tasks.forEach((t) => {
-    if (t.repeat === "daily") {
+    if (isRecurring(t)) {
       const d = new Date(t.date + "T00:00:00");
       if (d < windowStart) d.setTime(windowStart.getTime());
       for (let i = 0; i < 400; i++) {
         const ds = dateToString(d);
         if (ds > today) break;
-        candidateDates.add(ds);
+        if (appearsOn(t, ds)) candidateDates.add(ds);
         d.setDate(d.getDate() + 1);
       }
-      if (t.date > today) candidateDates.add(t.date);
+      if (t.date > today && appearsOn(t, t.date)) candidateDates.add(t.date);
     } else {
       candidateDates.add(t.date);
     }

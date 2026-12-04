@@ -1,18 +1,54 @@
-import { todayString, nowTimeString } from "./dateUtils";
+import {
+  todayString, nowTimeString, dateToString, weekdayOf, DAY_SHORT,
+} from "./dateUtils";
+
+// Daily or custom-days (weekly) tasks
+export const isRecurring = (task) =>
+  task.repeat === "daily" || task.repeat === "weekly";
+
+// "Mon, Fri" (Monday first)
+export const formatDays = (days = []) =>
+  [...days]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .map((d) => DAY_SHORT[d])
+    .join(", ");
+
+// Label shown on a task: "Daily" or "Mon, Fri"
+export const repeatLabel = (task) => {
+  if (task.repeat === "daily") return "Daily";
+  if (task.repeat === "weekly") {
+    const days = task.days || [];
+    return days.length === 7 ? "Daily" : formatDays(days);
+  }
+  return "";
+};
+
+// First date on or after startDate that falls on one of the chosen weekdays
+export const nextWeeklyDate = (startDate, days) => {
+  const d = new Date(startDate + "T00:00:00");
+  for (let i = 0; i < 7; i++) {
+    if (days.includes(d.getDay())) return dateToString(d);
+    d.setDate(d.getDate() + 1);
+  }
+  return startDate;
+};
 
 // Does this task appear on the given date?
-export const appearsOn = (task, date) =>
-  task.repeat === "daily" ? date >= task.date : task.date === date;
+export const appearsOn = (task, date) => {
+  if (task.repeat === "daily") return date >= task.date;
+  if (task.repeat === "weekly") {
+    return date >= task.date && (task.days || []).includes(weekdayOf(date));
+  }
+  return task.date === date;
+};
 
 // Is this task done on the given date?
 export const isDoneOn = (task, date) =>
-  task.repeat === "daily"
-    ? (task.doneDates || []).includes(date)
-    : !!task.done;
+  isRecurring(task) ? (task.doneDates || []).includes(date) : !!task.done;
 
-// A daily task whose occurrence on this date was rescheduled
+// A repeating task whose occurrence on this date was rescheduled
 export const isMovedOn = (task, date) =>
-  task.repeat === "daily" && (task.movedDates || []).includes(date);
+  isRecurring(task) && (task.movedDates || []).includes(date);
 
 // Status of a task on a given (past) date: "done" | "moved" | "missed"
 export const statusOn = (task, date) => {
@@ -25,7 +61,7 @@ export const statusOn = (task, date) => {
 export const isOverdue = (task) => {
   const today = todayString();
   const now = nowTimeString();
-  if (task.repeat === "daily") {
+  if (isRecurring(task)) {
     return (
       appearsOn(task, today) &&
       !isDoneOn(task, today) &&
@@ -39,10 +75,9 @@ export const isOverdue = (task) => {
   return task.date === today && !!task.time && task.time < now;
 };
 
+// Progress for one day: how many tasks, how many done, and the percentage
 export const getDayStats = (tasks, date) => {
-  const list = tasks.filter(
-    (t) => appearsOn(t, date) && !isMovedOn(t, date)
-  );
+  const list = tasks.filter((t) => appearsOn(t, date) && !isMovedOn(t, date));
   const total = list.length;
   const done = list.filter((t) => isDoneOn(t, date)).length;
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
@@ -53,8 +88,8 @@ export const getDayStats = (tasks, date) => {
 export const getMissedTasks = (tasks) => {
   const today = todayString();
   return tasks.filter(isOverdue).sort((a, b) => {
-    const da = a.repeat === "daily" ? today : a.date;
-    const db = b.repeat === "daily" ? today : b.date;
+    const da = isRecurring(a) ? today : a.date;
+    const db = isRecurring(b) ? today : b.date;
     if (da !== db) return da.localeCompare(db);
     return (a.time || "").localeCompare(b.time || "");
   });
