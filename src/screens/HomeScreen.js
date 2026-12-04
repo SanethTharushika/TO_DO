@@ -5,10 +5,11 @@ import {
 import { Calendar } from "react-native-calendars";
 import { useTheme } from "../context/ThemeContext";
 import {
-  todayString, tomorrowString, nowTimeString, formatTime, prettyDate,
+  todayString, tomorrowString, nowTimeString, formatTime, prettyDate, weekdayOf,
 } from "../utils/dateUtils";
 import {
-  isDoneOn, statusOn, getDayStats, getMissedTasks, getDayTasks,
+  isDoneOn, isRecurring, statusOn, getDayStats, getMissedTasks, getDayTasks,
+  nextWeeklyDate, formatDays,
 } from "../utils/taskUtils";
 import { buildMarkedDates } from "../utils/calendarUtils";
 
@@ -51,7 +52,8 @@ export default function HomeScreen() {
   const [text, setText] = useState("");
   const [formDate, setFormDate] = useState(todayString());
   const [time, setTime] = useState("");
-  const [repeatDaily, setRepeatDaily] = useState(false);
+  const [repeatType, setRepeatType] = useState("none"); // "none" | "daily" | "weekly"
+  const [repeatDays, setRepeatDays] = useState([]); // 0 = Sunday ... 6 = Saturday
   const [error, setError] = useState("");
 
   // Reschedule panel state
@@ -73,7 +75,8 @@ export default function HomeScreen() {
     setEditingId(null);
     setText("");
     setTime("");
-    setRepeatDaily(false);
+    setRepeatType("none");
+    setRepeatDays([]);
     setError("");
   };
 
@@ -82,7 +85,8 @@ export default function HomeScreen() {
     setEditingId(null);
     setText("");
     setTime("");
-    setRepeatDaily(false);
+    setRepeatType("none");
+    setRepeatDays([]);
     setFormDate(selectedDate < todayString() ? todayString() : selectedDate);
     setError("");
     setFormOpen(true);
@@ -93,25 +97,45 @@ export default function HomeScreen() {
     setEditingId(task.id);
     setText(task.title);
     setTime(task.time || "");
-    setRepeatDaily(task.repeat === "daily");
-    setFormDate(task.repeat === "daily" ? selectedDate : task.date);
+    setRepeatType(isRecurring(task) ? task.repeat : "none");
+    setRepeatDays(task.repeat === "weekly" ? task.days || [] : []);
+    setFormDate(isRecurring(task) ? selectedDate : task.date);
     setError("");
     setFormOpen(true);
   };
 
-  // The task being edited, and whether its date can be changed
+  // Choosing "Custom days" pre-selects the weekday of the chosen date
+  const changeRepeatType = (type) => {
+    setRepeatType(type);
+    if (type === "weekly" && repeatDays.length === 0) {
+      setRepeatDays([weekdayOf(formDate)]);
+    }
+    setError("");
+  };
+
+  const toggleDay = (d) => {
+    setRepeatDays((prev) =>
+      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
+    );
+    setError("");
+  };
+
+  // The task being edited, and whether its start date can be changed
   const editingTask = editingId ? tasks.find((t) => t.id === editingId) : null;
   const dateLocked =
-    !!editingTask && editingTask.repeat === "daily" && repeatDaily;
-  const lockedText = editingTask
-    ? `🔁 Repeats daily from ${prettyDate(editingTask.date)}`
-    : "";
+    !!editingTask && isRecurring(editingTask) && repeatType !== "none";
+  const lockedText = editingTask ? prettyDate(editingTask.date) : "";
 
   // Handles both adding a new task and saving an edit
   const submitTask = () => {
     const title = text.trim();
     if (!title) {
       setError("Please enter a task name.");
+      return;
+    }
+
+    if (repeatType === "weekly" && repeatDays.length === 0) {
+      setError("Pick at least one day of the week.");
       return;
     }
 
@@ -134,13 +158,13 @@ export default function HomeScreen() {
       return;
     }
 
-    // Past-time check: only when the time or date was actually changed,
-    // and not for daily tasks (they start working from the next occurrence)
+    // Past-time check: only for one-time tasks, and only when the time
+    // or date was actually changed
     const original = editingTask;
     const changed =
       !original || time !== original.time || formDate !== original.date;
     if (
-      !repeatDaily &&
+      repeatType === "none" &&
       time &&
       formDate === todayString() &&
       time < nowTimeString() &&
@@ -150,18 +174,34 @@ export default function HomeScreen() {
       return;
     }
 
-    const repeat = repeatDaily ? "daily" : "none";
+    const days = repeatType === "weekly" ? repeatDays : [];
 
     if (editingId) {
-      updateTask(editingId, { title, time, repeat, date: formDate });
+      updateTask(editingId, {
+        title,
+        time,
+        repeat: repeatType,
+        days,
+        date: formDate,
+      });
       setNotice("✏️ Task updated");
     } else {
-      addTask({ title, date: formDate, time, repeat });
-      setNotice(`✅ Task added for ${prettyDate(formDate)}`);
+      addTask({ title, date: formDate, time, repeat: repeatType, days });
+      if (repeatType === "weekly") {
+        setNotice(`✅ Task added · repeats every ${formatDays(days)}`);
+      } else if (repeatType === "daily") {
+        setNotice("✅ Daily task added");
+      } else {
+        setNotice(`✅ Task added for ${prettyDate(formDate)}`);
+      }
     }
 
-    // Show the day the task is on
-    if (!dateLocked && formDate !== selectedDate) setSelectedDate(formDate);
+    // Show the day the task appears on (the first matching day for custom days)
+    if (!dateLocked) {
+      const showDate =
+        repeatType === "weekly" ? nextWeeklyDate(formDate, repeatDays) : formDate;
+      if (showDate !== selectedDate) setSelectedDate(showDate);
+    }
     closeForm();
   };
 
@@ -422,7 +462,8 @@ export default function HomeScreen() {
         text={text}
         date={formDate}
         time={time}
-        repeatDaily={repeatDaily}
+        repeatType={repeatType}
+        days={repeatDays}
         dateLocked={dateLocked}
         lockedText={lockedText}
         error={error}
@@ -438,7 +479,8 @@ export default function HomeScreen() {
           setTime(v);
           setError("");
         }}
-        onToggleRepeat={() => setRepeatDaily(!repeatDaily)}
+        onRepeatTypeChange={changeRepeatType}
+        onToggleDay={toggleDay}
         onSubmit={submitTask}
         onClose={closeForm}
       />
