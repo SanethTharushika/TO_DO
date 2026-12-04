@@ -51,19 +51,49 @@ export default function useTasks() {
     ]);
   };
 
-  // viewDate = the day the user is looking at while editing
-  const updateTask = (id, { title, time, repeat }, viewDate) =>
+  // date = the date chosen in the popup
+  const updateTask = (id, { title, time, repeat, date }) =>
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== id) return t;
-        const becameOneTime = t.repeat === "daily" && repeat !== "daily";
+
+        // Daily task that stays daily: keep its start date and history
+        if (t.repeat === "daily" && repeat === "daily") {
+          return { ...t, title, time };
+        }
+
+        // Daily -> one-time: becomes a single task on the chosen date
+        if (t.repeat === "daily" && repeat !== "daily") {
+          return {
+            ...t,
+            title,
+            time,
+            repeat: "none",
+            date,
+            done: isDoneOn(t, date),
+          };
+        }
+
+        // One-time -> daily: repeats from the chosen date
+        if (t.repeat !== "daily" && repeat === "daily") {
+          return {
+            ...t,
+            title,
+            time,
+            repeat: "daily",
+            date,
+            done: false,
+            doneDates: t.done && t.date === date ? [date] : [],
+          };
+        }
+
+        // One-time stays one-time: moving it to another day resets the tick
         return {
           ...t,
           title,
           time,
-          repeat,
-          date: becameOneTime ? viewDate : t.date,
-          done: becameOneTime ? isDoneOn(t, viewDate) : t.done,
+          date,
+          done: date !== t.date ? false : t.done,
         };
       })
     );
