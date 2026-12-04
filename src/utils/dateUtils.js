@@ -61,3 +61,9 @@ export const formatClock = (date, use24h = false) => {
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${pad(hour12)}:${m}:${s} ${suffix}`;
 };
+
+export const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// 0 = Sunday ... 6 = Saturday
+export const weekdayOf = (dateString) =>
+  new Date(dateString + "T00:00:00").getDay();
