@@ -4,8 +4,21 @@ import {
   KeyboardAvoidingView, Platform, StyleSheet,
 } from "react-native";
 import { useTheme } from "../context/ThemeContext";
+import { formatDays } from "../utils/taskUtils";
 import DateField from "./DateField";
 import TimeField from "./TimeField";
+
+const REPEAT_OPTIONS = [
+  { value: "none", label: "Once" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Custom days" },
+];
+
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
+const LETTERS = ["S", "M", "T", "W", "T", "F", "S"]; // index = weekday (0 = Sunday)
+const FULL_NAMES = [
+  "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+];
 
 export default function TaskModal({
   visible,
@@ -13,14 +26,16 @@ export default function TaskModal({
   text,
   date,
   time,
-  repeatDaily,
+  repeatType,
+  days,
   dateLocked,
   lockedText,
   error,
   onTextChange,
   onDateChange,
   onTimeChange,
-  onToggleRepeat,
+  onRepeatTypeChange,
+  onToggleDay,
   onSubmit,
   onClose,
 }) {
@@ -100,7 +115,7 @@ export default function TaskModal({
 
               <View style={styles.row}>
                 <Text style={[styles.label, { color: colors.muted }]}>
-                  📅 Date
+                  {repeatType === "none" ? "📅 Date" : "📅 Starts from"}
                 </Text>
                 {dateLocked ? (
                   <Text style={[styles.locked, { color: colors.text }]}>
@@ -125,27 +140,81 @@ export default function TaskModal({
                 )}
               </View>
 
-              <TouchableOpacity
-                style={[
-                  styles.chip,
-                  { borderColor: colors.border },
-                  repeatDaily && {
-                    backgroundColor: colors.primary,
-                    borderColor: colors.primary,
-                  },
-                ]}
-                onPress={onToggleRepeat}
-              >
-                <Text
-                  style={
-                    repeatDaily
-                      ? styles.chipTextActive
-                      : { color: colors.text }
-                  }
-                >
-                  🔁 Repeat daily {repeatDaily ? "(on)" : ""}
-                </Text>
-              </TouchableOpacity>
+              {/* Repeat options */}
+              <Text style={[styles.sectionLabel, { color: colors.muted }]}>
+                🔁 Repeat
+              </Text>
+              <View style={styles.segment}>
+                {REPEAT_OPTIONS.map((opt) => {
+                  const active = repeatType === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[
+                        styles.segBtn,
+                        { borderColor: colors.border },
+                        active && {
+                          backgroundColor: colors.primary,
+                          borderColor: colors.primary,
+                        },
+                      ]}
+                      onPress={() => onRepeatTypeChange(opt.value)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text
+                        style={
+                          active ? styles.segTextActive : { color: colors.text }
+                        }
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {repeatType === "weekly" && (
+                <View style={styles.daysBox}>
+                  <View style={styles.daysRow}>
+                    {WEEK_ORDER.map((d) => {
+                      const on = days.includes(d);
+                      return (
+                        <TouchableOpacity
+                          key={d}
+                          style={[
+                            styles.dayBtn,
+                            { borderColor: colors.border },
+                            on && {
+                              backgroundColor: colors.primary,
+                              borderColor: colors.primary,
+                            },
+                          ]}
+                          onPress={() => onToggleDay(d)}
+                          accessibilityRole="button"
+                          accessibilityLabel={FULL_NAMES[d]}
+                          accessibilityState={{ selected: on }}
+                        >
+                          <Text
+                            style={
+                              on
+                                ? styles.dayTextActive
+                                : { color: colors.text, fontWeight: "600" }
+                            }
+                          >
+                            {LETTERS[d]}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Text style={[styles.daysSummary, { color: colors.muted }]}>
+                    {days.length > 0
+                      ? `Every ${formatDays(days)}`
+                      : "Pick at least one day"}
+                  </Text>
+                </View>
+              )}
 
               {error !== "" && (
                 <Text style={[styles.error, { color: colors.danger }]}>
@@ -212,21 +281,39 @@ const styles = StyleSheet.create({
   label: { marginRight: 10 },
   locked: { flex: 1, fontWeight: "600" },
   clear: { marginLeft: 10, fontWeight: "600" },
-  chip: {
-    alignSelf: "flex-start",
+  sectionLabel: { marginBottom: 8 },
+  segment: { flexDirection: "row", flexWrap: "wrap", marginBottom: 4 },
+  segBtn: {
     borderWidth: 1,
     borderRadius: 16,
     paddingVertical: 6,
     paddingHorizontal: 14,
-    marginBottom: 12,
+    marginRight: 8,
+    marginBottom: 8,
   },
-  chipTextActive: { color: "#ffffff", fontWeight: "600" },
+  segTextActive: { color: "#ffffff", fontWeight: "600" },
+  daysBox: { marginBottom: 8 },
+  daysRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  dayBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dayTextActive: { color: "#ffffff", fontWeight: "bold" },
+  daysSummary: { fontSize: 13 },
   error: { marginBottom: 10 },
   actions: {
     flexDirection: "row",
     justifyContent: "flex-end",
     alignItems: "center",
-    marginTop: 4,
+    marginTop: 8,
   },
   cancel: { fontWeight: "600", marginRight: 20 },
   saveBtn: { borderRadius: 8, paddingVertical: 10, paddingHorizontal: 22 },
