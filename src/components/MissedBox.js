@@ -1,6 +1,7 @@
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { COLOR } from "../constants/colors";
 import { dayLabel, formatTime } from "../utils/dateUtils";
+import { isRecurring } from "../utils/taskUtils";
 
 export default function MissedBox({
   tasks,
@@ -17,12 +18,12 @@ export default function MissedBox({
       <Text style={styles.title}>⚠️ Missed ({tasks.length})</Text>
 
       {tasks.map((t) => {
-        const occ = t.repeat === "daily" ? today : t.date;
+        const occ = isRecurring(t) ? today : t.date;
         return (
           <View key={t.id} style={styles.row}>
             <Text style={styles.text}>{t.title}</Text>
             <Text style={styles.meta}>
-              {t.repeat === "daily" ? "🔁 " : ""}
+              {isRecurring(t) ? "🔁 " : ""}
               {dayLabel(occ)}
               {t.time ? ` · ${formatTime(t.time)}` : ""}
             </Text>
@@ -34,7 +35,7 @@ export default function MissedBox({
               <TouchableOpacity onPress={() => onReschedule(t, occ)}>
                 <Text style={styles.action}>📅 Reschedule</Text>
               </TouchableOpacity>
-              {t.repeat !== "daily" && (
+              {!isRecurring(t) && (
                 <TouchableOpacity onPress={() => onDelete(t.id)}>
                   <Text style={styles.action}>🗑️</Text>
                 </TouchableOpacity>
