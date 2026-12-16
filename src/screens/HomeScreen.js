@@ -213,6 +213,17 @@ export default function HomeScreen() {
     deleteTask(id);
   };
 
+    // Ask first, delete only after the user confirms
+  const requestDelete = (id) => {
+    const task = tasks.find((t) => t.id === id);
+    if (task) setDeleteTarget(task);
+  };
+
+  const confirmDelete = () => {
+    if (deleteTarget) handleDelete(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
   // ----- Reschedule actions -----
   const startReschedule = (task, occDate) => {
     if (editingId) closeForm();
