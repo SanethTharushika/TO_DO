@@ -344,7 +344,7 @@ export default function HomeScreen() {
         today={today}
         onDone={markDoneOn}
         onReschedule={startReschedule}
-        onDelete={handleDelete}
+        onDelete={requestDelete}
         renderPanel={renderPanel}
       />
 
@@ -467,7 +467,7 @@ export default function HomeScreen() {
                     : () => toggleTask(item.id, selectedDate)
                 }
                 onEdit={() => startEdit(item)}
-                onDelete={() => handleDelete(item.id)}
+                onDelete={() => requestDelete(item.id)}
               />
             );
           }}
