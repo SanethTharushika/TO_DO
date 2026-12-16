@@ -9,7 +9,7 @@ import {
 } from "../utils/dateUtils";
 import {
   isDoneOn, isRecurring, statusOn, getDayStats, getMissedTasks, getDayTasks,
-  nextWeeklyDate, formatDays,
+  nextWeeklyDate, formatDays, getRemaining, getTickInterval,
 } from "../utils/taskUtils";
 import { buildMarkedDates } from "../utils/calendarUtils";
 
