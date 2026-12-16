@@ -296,6 +296,12 @@ export default function HomeScreen() {
   const missedTasks = getMissedTasks(tasks);
   const dayTasks = getDayTasks(tasks, selectedDate);
 
+    // The nearest unfinished timed task today gets the "Next up" mark
+  const nextUp =
+    selectedDate === today
+      ? dayTasks.find((t) => t.time && !isDoneOn(t, today))
+      : null;
+
   const pastDone = pastView
     ? dayTasks.filter((t) => statusOn(t, selectedDate) === "done").length
     : 0;
@@ -440,6 +446,8 @@ export default function HomeScreen() {
                 task={item}
                 done={isDoneOn(item, selectedDate)}
                 locked={selectedDate > today}
+                remaining={getRemaining(item, selectedDate)}
+                isNext={!!nextUp && nextUp.id === item.id}
                 onToggle={
                   selectedDate > today
                     ? undefined
