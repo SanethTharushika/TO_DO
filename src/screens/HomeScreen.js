@@ -39,7 +39,7 @@ export default function HomeScreen() {
   } = useTasks();
   const { alerts, dismissAlert, permission, enableNotifications } =
     useReminders(tasks, loaded);
-  useTick();
+    useTick(getTickInterval(tasks));
 
   // ----- Screen state -----
   const [selectedDate, setSelectedDate] = useState(todayString());
