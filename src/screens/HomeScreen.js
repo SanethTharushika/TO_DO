@@ -28,6 +28,7 @@ import AddTaskButton from "../components/AddTaskButton";
 import useTasks from "../hooks/useTasks";
 import useReminders from "../hooks/useReminders";
 import useTick from "../hooks/useTick";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 export default function HomeScreen() {
   const { colors, isDark } = useTheme();
@@ -61,6 +62,7 @@ export default function HomeScreen() {
   const [rDate, setRDate] = useState("");
   const [rTime, setRTime] = useState("");
   const [rError, setRError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   // Auto-hide the green notice
   useEffect(() => {
