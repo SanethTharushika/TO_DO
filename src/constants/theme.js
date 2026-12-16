@@ -11,6 +11,7 @@ export const lightColors = {
   success: "#16a34a",
   danger: "#dc2626",
   warning: "#f59e0b",
+  warningText: "#b45309",
   inputBg: "#ffffff",
   track: "#e5e7eb",
 
@@ -44,6 +45,7 @@ export const darkColors = {
   success: "#22c55e",
   danger: "#f87171",
   warning: "#fbbf24",
+  warningText: "#fbbf24",
   inputBg: "#111827",
   track: "#374151",
 

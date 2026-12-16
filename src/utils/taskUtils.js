@@ -1,5 +1,6 @@
 import {
   todayString, nowTimeString, dateToString, weekdayOf, DAY_SHORT,
+  msUntil, formatRemaining, formatOverdue, formatFutureDue, daysFromToday,
 } from "./dateUtils";
 
 // Daily or custom-days (weekly) tasks
@@ -110,4 +111,55 @@ export const getDayTasks = (tasks, date) => {
       if (!b.time) return -1;
       return a.time.localeCompare(b.time);
     });
+};
+
+// Countdown info for a task shown on viewDate:
+// { text, level, includesTime }, or null when nothing should be shown
+export const getRemaining = (task, viewDate) => {
+  if (!task.time) return null;
+  const today = todayString();
+
+  if (viewDate === today) {
+    if (isDoneOn(task, today)) return null; // completed tasks: no countdown
+    return formatRemaining(msUntil(today, task.time));
+  }
+  if (viewDate > today) {
+    return {
+      text: formatFutureDue(viewDate, task.time),
+      level: "far",
+      includesTime: true,
+    };
+  }
+  return null; // past days keep their status badge
+};
+
+// "Overdue by 45m" for the Missed box (days for tasks without a time)
+export const overdueLabel = (task, occDate) => {
+  if (task.time) return formatOverdue(msUntil(occDate, task.time));
+  const n = -daysFromToday(occDate);
+  return n > 0 ? `Overdue by ${n} ${n === 1 ? "day" : "days"}` : "";
+};
+
+// How often (in ms) the screen should refresh:
+// every second in the last minute before a task is due, every 10 s while a
+// timed task is still pending today, otherwise every 30 s
+export const getTickInterval = (tasks) => {
+  const today = todayString();
+  let interval = 30000;
+
+  tasks.forEach((t) => {
+    if (
+      !t.time ||
+      !appearsOn(t, today) ||
+      isDoneOn(t, today) ||
+      isMovedOn(t, today)
+    ) {
+      return;
+    }
+    const ms = msUntil(today, t.time);
+    if (ms > -60000 && ms < 65000) interval = Math.min(interval, 1000);
+    else if (ms >= 65000) interval = Math.min(interval, 10000);
+  });
+
+  return interval;
 };
