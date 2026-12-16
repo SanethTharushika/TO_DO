@@ -505,6 +505,11 @@ export default function HomeScreen() {
         onSubmit={submitTask}
         onClose={closeForm}
       />
+        <ConfirmDeleteDialog
+          task={deleteTarget}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmDelete}
+      />
     </SafeAreaView>
   );
 }
