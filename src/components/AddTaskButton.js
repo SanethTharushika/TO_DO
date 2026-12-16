@@ -31,11 +31,19 @@ export default function AddTaskButton({ onPress }) {
         accessibilityRole="button"
         accessibilityLabel="Add task"
       >
-        <Text style={styles.plus}>+</Text>
+        {/* Plus drawn with two bars, so it is exactly centered on every device */}
+        <View style={styles.plus}>
+          <View style={styles.barHorizontal} />
+          <View style={styles.barVertical} />
+        </View>
       </Pressable>
     </View>
   );
 }
+
+const PLUS_SIZE = 24;
+const BAR = 4;
+const OFFSET = (PLUS_SIZE - BAR) / 2; // 10, a whole number, so the edges stay sharp
 
 const styles = StyleSheet.create({
   wrap: {
@@ -59,13 +67,24 @@ const styles = StyleSheet.create({
   },
   buttonHover: { transform: [{ scale: 1.08 }] },
   buttonPressed: { transform: [{ scale: 0.95 }] },
-  plus: {
-    color: "#ffffff",
-    fontSize: 32,
-    lineHeight: 34,
-    fontWeight: "bold",
-    textAlign: "center",
-    includeFontPadding: false,
+  plus: { width: PLUS_SIZE, height: PLUS_SIZE },
+  barHorizontal: {
+    position: "absolute",
+    left: 0,
+    top: OFFSET,
+    width: PLUS_SIZE,
+    height: BAR,
+    borderRadius: BAR / 2,
+    backgroundColor: "#ffffff",
+  },
+  barVertical: {
+    position: "absolute",
+    top: 0,
+    left: OFFSET,
+    width: BAR,
+    height: PLUS_SIZE,
+    borderRadius: BAR / 2,
+    backgroundColor: "#ffffff",
   },
   tooltip: {
     marginRight: 10,
