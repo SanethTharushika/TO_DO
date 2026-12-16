@@ -28,6 +28,7 @@ import AddTaskButton from "../components/AddTaskButton";
 import useTasks from "../hooks/useTasks";
 import useReminders from "../hooks/useReminders";
 import useTick from "../hooks/useTick";
+import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
 
 export default function HomeScreen() {
   const { colors, isDark } = useTheme();
@@ -61,6 +62,7 @@ export default function HomeScreen() {
   const [rDate, setRDate] = useState("");
   const [rTime, setRTime] = useState("");
   const [rError, setRError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   // Auto-hide the green notice
   useEffect(() => {
@@ -211,6 +213,17 @@ export default function HomeScreen() {
     deleteTask(id);
   };
 
+    // Ask first, delete only after the user confirms
+  const requestDelete = (id) => {
+    const task = tasks.find((t) => t.id === id);
+    if (task) setDeleteTarget(task);
+  };
+
+  const confirmDelete = () => {
+    if (deleteTarget) handleDelete(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
   // ----- Reschedule actions -----
   const startReschedule = (task, occDate) => {
     if (editingId) closeForm();
@@ -331,7 +344,7 @@ export default function HomeScreen() {
         today={today}
         onDone={markDoneOn}
         onReschedule={startReschedule}
-        onDelete={handleDelete}
+        onDelete={requestDelete}
         renderPanel={renderPanel}
       />
 
@@ -454,7 +467,7 @@ export default function HomeScreen() {
                     : () => toggleTask(item.id, selectedDate)
                 }
                 onEdit={() => startEdit(item)}
-                onDelete={() => handleDelete(item.id)}
+                onDelete={() => requestDelete(item.id)}
               />
             );
           }}
@@ -491,6 +504,11 @@ export default function HomeScreen() {
         onToggleDay={toggleDay}
         onSubmit={submitTask}
         onClose={closeForm}
+      />
+        <ConfirmDeleteDialog
+          task={deleteTarget}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={confirmDelete}
       />
     </SafeAreaView>
   );
