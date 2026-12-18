@@ -29,6 +29,7 @@ import useTasks from "../hooks/useTasks";
 import useReminders from "../hooks/useReminders";
 import useTick from "../hooks/useTick";
 import ConfirmDeleteDialog from "../components/ConfirmDeleteDialog";
+import ReminderSettings from "../components/ReminderSettings";
 
 export default function HomeScreen() {
   const { colors, isDark } = useTheme();
@@ -393,16 +394,7 @@ export default function HomeScreen() {
         </Text>
       </TouchableOpacity>
 
-      {permission === "default" && (
-        <TouchableOpacity
-          style={[styles.notifBtn, { borderColor: colors.link }]}
-          onPress={enableNotifications}
-        >
-          <Text style={[styles.notifText, { color: colors.link }]}>
-            🔔 Enable notifications
-          </Text>
-        </TouchableOpacity>
-      )}
+      <ReminderSettings />
 
       <Text style={[styles.dateTitle, { color: colors.text }]}>
         {prettyDate(selectedDate)}
